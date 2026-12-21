@@ -1,40 +1,14 @@
 import json
 import string
-
+from nltk.stem import PorterStemmer
 STOP_WORDS_PATH = "data/stopwords.txt"
-
-def search_util(PATH:str, query: str) -> list[str]:
-    with open(PATH, 'r') as f:
-        movie_data = json.load(f)
-
-    query = query.translate(str.maketrans('', '', string.punctuation)).lower()
-    queries = tokenization(query.lower())
-    result = []
-    movies = movie_data['movies']
-
-
-    for token in queries:
-        if token not in stop_words:
-            for i in range(len(movies)):
-                title_tokens = tokenization(movies[i]['title'].translate(str.maketrans('', '', string.punctuation)).lower())
-                for title_token in title_tokens:
-                    if (token in title_token) and (title_token not in stop_words):
-                        if movies[i]['title'] not in result:
-                            result.append(movies[i]['title'])
-
-
-    if len(result) > 5:
-        for j in range(5):
-            print(f"{j+1}. {result[j]}")
-    else:
-        for j in range(len(result)):
-            print(f"{j+1}. {result[j]}")
-
-    return result[:5]
-
+DATA_PATH = 'data/movies.json'
 
 def tokenization(query: str) -> list[str]:
+    query = query.translate(str.maketrans('', '', string.punctuation)).lower()
+    stemmer = PorterStemmer()
     tokens = query.split()
+    tokens = [stemmer.stem(i) for i in tokens if i not in stop_words]
     return tokens
 
 # returns a list of unuseful tokens to remove before the search
@@ -45,3 +19,22 @@ def filter_tokens(stop_words_path: str)->list[str]:
     return lines
 
 stop_words = filter_tokens(STOP_WORDS_PATH)
+
+
+def load_movies(movie_path: str)->list[str]:
+    with open(movie_path, 'r') as f:
+        movie_data = json.load(f)
+    return movie_data['movies']
+
+def term_tokenizer(term:str)->string:
+    token = tokenization(term)
+    if len(token)>1:
+        raise Exception('should only return one token')
+    return token[0]
+
+
+if __name__ == "__main__":
+    movies = load_movies(DATA_PATH)
+    for i in range(5):
+        print(movies[i]['id'], movies[i]['title'])
+    print(type(movies[0]))

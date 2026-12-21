@@ -1,5 +1,7 @@
 import argparse
-from lib.search_utils import search_util
+import math
+from lib.keyword_search import InvertedIndex, build_command, search_util
+from lib.search_utils import term_tokenizer
 
 def main()->None:
     parser = argparse.ArgumentParser(description="Keyword Search CLI")
@@ -8,12 +10,59 @@ def main()->None:
     search_parser = subparsers.add_parser("search", help="Search movies using keywords")
     search_parser.add_argument("query", type=str, help="Search query")
 
+    tf_parser = subparsers.add_parser("tf", help="Return the frequency of a token in a particular doc ID")
+    tf_parser.add_argument("doc_id", type=int, help="doc id query")
+    tf_parser.add_argument("term", type=str, help="token query")
+
+    idf_parser = subparsers.add_parser("idf", help="inverse document frequency")
+    idf_parser.add_argument("term", type=str, help="token query")
+
+    tfidf_parser = subparsers.add_parser("tfidf", help="TF*IDF")
+    tfidf_parser.add_argument("doc_id", type=int, help="doc id")
+    tfidf_parser.add_argument("term", type=str, help="token query")
+
+    subparsers.add_parser("build", help="Build the inverted index")
     args = parser.parse_args()
+
 
     match args.command:
         case "search":
             print(f"Searching for: {args.query}")
             result = search_util("data/movies.json", args.query)
+            for res in result:
+                print(res['title'], res['id'])
+        case "build":
+            build_command()
+        case "tf":
+            token = term_tokenizer(args.term)
+            inv_index = InvertedIndex()
+            inv_index.load()
+            tf = inv_index.get_tf(args.doc_id, token)
+            print(tf)
+        case "idf":
+            inv_index = InvertedIndex()
+            inv_index.load()
+            token = term_tokenizer(args.term)
+            term_match_doc_count = len(inv_index.index[token])
+            if term_match_doc_count == 0:
+                raise Exception('no document found')
+            total_doc_count = len(inv_index.docmap)
+            idf = math.log((total_doc_count+1)/(term_match_doc_count+1))
+            print(f"Inverse document frequency of '{args.term}': {idf:.2f}")
+        case "tfidf":
+            inv_index = InvertedIndex()
+            inv_index.load()
+            token = term_tokenizer(args.term)
+            tf = inv_index.get_tf(args.doc_id, token)
+            term_match_doc_count = len(inv_index.index[token])
+
+            if term_match_doc_count == 0:
+                raise Exception('no document found')
+            total_doc_count = len(inv_index.docmap)
+            idf = math.log((total_doc_count+1)/(term_match_doc_count+1))
+            tf_idf = tf*idf
+
+            print(f"TF-IDF score of '{args.term}' in document '{args.doc_id}': {tf_idf:.2f}")
         case _:
             parser.print_help()
 
