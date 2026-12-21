@@ -1,7 +1,10 @@
 import pickle
+import os
+import math
 from pathlib import Path
-from .search_utils import tokenization, load_movies, DATA_PATH
+from .search_utils import tokenization, load_movies, DATA_PATH, term_tokenizer, CACHE_DIR
 from collections import Counter
+from lib.constants import *
 
 class InvertedIndex():
     def __init__(self): 
@@ -9,9 +12,12 @@ class InvertedIndex():
         self.docmap = {}
         # contains Counter objects
         self.term_frequencies = {}
-
+        self.doc_lengths = {}
+        self.doc_lengths_path = os.path.join(CACHE_DIR, "doc_lengths.pkl")
+    
     def __add_document(self, doc_id: int, text: str):
         tokens = tokenization(text)
+        self.doc_lengths[doc_id] = len(tokens)
         for token in tokens:
             if token not in self.index:  
                 self.index[token] = {doc_id}
@@ -41,6 +47,9 @@ class InvertedIndex():
             pickle.dump(self.docmap, f)
         with open("cache/term_frequencies.pkl", "wb") as f:
             pickle.dump(self.term_frequencies, f)
+        with open(self.doc_lengths_path, "wb") as f:
+            pickle.dump(self.doc_lengths, f)
+
 
     def load(self):
         index_path = Path("cache/index.pkl")
@@ -66,11 +75,36 @@ class InvertedIndex():
     def get_tf(self, doc_id:str, term:str)->int:
         return self.term_frequencies[doc_id][term]
 
+    def get_bm25_idf(self, term:str)->float:
+        # N et Df
+        df = len(self.index[term])
+        N = len(self.docmap)
+        return math.log((N - df + 0.5) / (df + 0.5) + 1)
+
+    def get_bm25_tf(self, doc_id:int, term:str, k1:float=BM25_K1)->float:
+        tf = self.get_tf(doc_id, term)
+        saturated_tf = (tf * (k1 + 1)) / (tf + k1)
+        return saturated_tf
+        
 
 def build_command():
     invertedindex = InvertedIndex()
     invertedindex.build()
     invertedindex.save()
+
+def bm25_idf_command(term:str)->float:
+    inv_index = InvertedIndex()
+    inv_index.load()
+    token = term_tokenizer(term)
+    bm25_idf = inv_index.get_bm25_idf(token)
+    return bm25_idf
+
+def bm25_tf_command(doc_id:str, term:str, k1:float=BM25_K1)->float:
+    inv_index = InvertedIndex()
+    inv_index.load()
+    token = term_tokenizer(term)
+    saturated_tf = inv_index.get_bm25_tf(doc_id, token, k1)
+    return saturated_tf
 
 def search_util(PATH:str, query: str) -> list[str]:
     queries = tokenization(query)

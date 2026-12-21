@@ -3,6 +3,7 @@ import string
 from nltk.stem import PorterStemmer
 STOP_WORDS_PATH = "data/stopwords.txt"
 DATA_PATH = 'data/movies.json'
+CACHE_DIR = 'cache'
 
 def tokenization(query: str) -> list[str]:
     query = query.translate(str.maketrans('', '', string.punctuation)).lower()
@@ -26,12 +27,11 @@ def load_movies(movie_path: str)->list[str]:
         movie_data = json.load(f)
     return movie_data['movies']
 
-def term_tokenizer(term:str)->string:
+def term_tokenizer(term:str)->str:
     token = tokenization(term)
     if len(token)>1:
         raise Exception('should only return one token')
     return token[0]
-
 
 if __name__ == "__main__":
     movies = load_movies(DATA_PATH)
