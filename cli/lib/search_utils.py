@@ -16,7 +16,7 @@ def tokenization(query: str) -> list[str]:
 def filter_tokens(stop_words_path: str)->list[str]:
     with open(stop_words_path) as f:
         lines = f.read().splitlines()
-        lines = [i.lower() for i in lines]
+        lines = [i.lower().translate(str.maketrans('', '', string.punctuation)) for i in lines]
     return lines
 
 stop_words = filter_tokens(STOP_WORDS_PATH)

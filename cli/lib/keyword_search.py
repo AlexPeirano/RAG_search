@@ -92,9 +92,12 @@ class InvertedIndex():
 
     def get_bm25_idf(self, term:str)->float:
         # N et Df
-        df = len(self.index[term])
-        N = len(self.docmap)
-        return math.log((N - df + 0.5) / (df + 0.5) + 1)
+        if term in self.index:
+            df = len(self.index[term])
+            N = len(self.docmap)
+            return math.log((N - df + 0.5) / (df + 0.5) + 1)
+        else:
+            return 0.0
 
     def get_bm25_tf(self, doc_id:int, term:str, k1:float=BM25_K1, b:float=BM25_B)->float:
         av_length = self.__get_avg_doc_length()
@@ -105,8 +108,25 @@ class InvertedIndex():
             saturated_tf = (tf * (k1 + 1)) / (tf + k1 * length_norm)
             return saturated_tf
         else:
-            raise Exception('Doc length not found')
-        
+            return 0.0 
+
+    def bm25(self, doc_id:str, term:str)->float:
+        tf = self.get_bm25_tf(doc_id, term)
+        idf = self.get_bm25_idf(term)
+        return tf * idf
+
+    def bm25_search(self, query:list[str], limit:int=5)->list[str]:
+        tokens = tokenization(query)
+        # maps doc_id to total bm25 score
+        scores = {}
+        for doc in self.docmap:
+            doc_id = self.docmap[doc]['id']
+            running_total = 0
+            for token in tokens:
+                running_total += self.bm25(doc_id, token)
+            scores[doc_id] = running_total
+        scores = dict(sorted(scores.items(), key=lambda item: item[1], reverse=True))
+        return dict(list(scores.items())[:limit]) 
 
 def build_command():
     invertedindex = InvertedIndex()
