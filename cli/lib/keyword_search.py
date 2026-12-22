@@ -2,7 +2,7 @@ import pickle
 import os
 import math
 from pathlib import Path
-from .search_utils import tokenization, load_movies, DATA_PATH, term_tokenizer, CACHE_DIR
+from lib.search_utils import tokenization, load_movies, DATA_PATH, term_tokenizer, CACHE_DIR
 from collections import Counter
 from lib.constants import *
 
@@ -28,6 +28,16 @@ class InvertedIndex():
         for token in tokens:
             self.term_frequencies[doc_id][token] += 1
         
+    def __get_avg_doc_length(self)->float:
+        mean = 0
+        size = 0
+        if len(self.doc_lengths) == 0:
+            return 0.0
+        for length in self.doc_lengths.values():
+            mean += length
+            size += 1
+        return mean/size
+
 
     def get_documents(self, term: str)->list:
         return sorted(self.index.get(term, set()))
@@ -72,6 +82,11 @@ class InvertedIndex():
         else:
             raise Exception("file path does not exist")
 
+        if Path(self.doc_lengths_path).is_file():
+            with open(self.doc_lengths_path, 'rb') as f:
+                self.doc_lengths = pickle.load(f)
+        else:
+            raise Exception('doc_lengths.pkl not found')
     def get_tf(self, doc_id:str, term:str)->int:
         return self.term_frequencies[doc_id][term]
 
@@ -81,10 +96,16 @@ class InvertedIndex():
         N = len(self.docmap)
         return math.log((N - df + 0.5) / (df + 0.5) + 1)
 
-    def get_bm25_tf(self, doc_id:int, term:str, k1:float=BM25_K1)->float:
-        tf = self.get_tf(doc_id, term)
-        saturated_tf = (tf * (k1 + 1)) / (tf + k1)
-        return saturated_tf
+    def get_bm25_tf(self, doc_id:int, term:str, k1:float=BM25_K1, b:float=BM25_B)->float:
+        av_length = self.__get_avg_doc_length()
+        if doc_id in self.doc_lengths:
+            doc_length = self.doc_lengths[doc_id]
+            length_norm = 1 - b + b * (doc_length / av_length)
+            tf = self.get_tf(doc_id, term)
+            saturated_tf = (tf * (k1 + 1)) / (tf + k1 * length_norm)
+            return saturated_tf
+        else:
+            raise Exception('Doc length not found')
         
 
 def build_command():
@@ -99,11 +120,11 @@ def bm25_idf_command(term:str)->float:
     bm25_idf = inv_index.get_bm25_idf(token)
     return bm25_idf
 
-def bm25_tf_command(doc_id:str, term:str, k1:float=BM25_K1)->float:
+def bm25_tf_command(doc_id:str, term:str, k1:float=BM25_K1, b:float=BM25_B)->float:
     inv_index = InvertedIndex()
     inv_index.load()
     token = term_tokenizer(term)
-    saturated_tf = inv_index.get_bm25_tf(doc_id, token, k1)
+    saturated_tf = inv_index.get_bm25_tf(doc_id, token, k1, b)
     return saturated_tf
 
 def search_util(PATH:str, query: str) -> list[str]:
