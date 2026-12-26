@@ -9,6 +9,7 @@ from lib.constants import *
 class InvertedIndex():
     def __init__(self): 
         self.index = {}
+        self.index_path = Path("cache/index.pkl")
         self.docmap = {}
         # contains Counter objects
         self.term_frequencies = {}
