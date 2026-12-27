@@ -116,7 +116,7 @@ class InvertedIndex():
         idf = self.get_bm25_idf(term)
         return tf * idf
 
-    def bm25_search(self, query:list[str], limit:int=5)->list[str]:
+    def bm25_search(self, query:list[str], limit:int=5)->dict:
         tokens = tokenization(query)
         # maps doc_id to total bm25 score
         scores = {}
