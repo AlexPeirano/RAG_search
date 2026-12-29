@@ -1,5 +1,6 @@
 import argparse
 from lib.hybrid_search import *
+from test_llm import *
 
 def main()->None:
     parser = argparse.ArgumentParser(description="Hybrid Search CLI")
@@ -19,6 +20,8 @@ def main()->None:
     rrf_search_parser.add_argument("query", type=str, help="Search query")
     rrf_search_parser.add_argument("-k", type=int, default=60, help="tunable k parameter see rrf formula")
     rrf_search_parser.add_argument("--limit", type=int, default=5, help="limits the number of outputs")
+    rrf_search_parser.add_argument("--enhance", type=str, choices=["spell", "rewrite", "expand"],help="Query enhancement method")
+    rrf_search_parser.add_argument("--rerank-method", type=str, choices=["individual"],help="Query enhancement method")
 
     args = parser.parse_args()
 
@@ -34,10 +37,41 @@ def main()->None:
                 print(f"{i+1} {result[i]['document']['title']}\n    BM25: {result[i]['keyword_score']}, Semantic: {result[i]['semantic_score']}\n    {result[i]['document']['description']}")
 
         case "rrf-search":
-            result = call_rrf(args.query, args.k, args.limit)
-            for i, res in enumerate(result):
-                print(f"{i+1} {result[i]['document']['title']}\n    BM25 Rank: {res.get('BM25_rank', '-')}, Semantic Rank: {res.get('semantic_rank', '-')}\n    {result[i]['document']['description']}")
+            candidate_limit = args.limit
+            if args.rerank_method == "individual":
+                candidate_limit *= 5
 
+            if args.enhance is None:
+                result = call_rrf(args.query, args.k, candidate_limit)
+
+            elif args.enhance == "spell":
+                ENHANCED_QUERY = enhance_query(args.query)
+                print(f"Enhanced query ({args.enhance}): '{args.query}' -> '{ENHANCED_QUERY}'\n")
+                result = call_rrf(ENHANCED_QUERY, args.k, candidate_limit)
+
+            elif args.enhance == "rewrite":
+                ENHANCED_QUERY = enhance_query_rewrite(args.query)
+                print(f"Enhanced query ({args.enhance}): '{args.query}' -> '{ENHANCED_QUERY}'\n")
+                result = call_rrf(ENHANCED_QUERY, args.k, candidate_limit)
+
+            elif args.enhance == "expand":
+                expansion = enhance_query_expand(args.query)
+                ENHANCED_QUERY = f"{args.query} {expansion}"
+                result = call_rrf(ENHANCED_QUERY, args.k, candidate_limit)
+                print(f"Enhanced query ({args.enhance}): '{args.query}' -> '{ENHANCED_QUERY}'\n")
+
+            if args.rerank_method == 'individual':
+                print(f"Re-ranking top {len(result)} results using {args.rerank_method} method...")
+                result = individual_query(args.query, result)
+
+            print(f"Reciprocal Rank Fusion Results for '{args.query}' (k={args.k}):\n")
+
+            for i, res in enumerate(result[:args.limit], start=1):
+                print(f"{i}. {res['document']['title']}")
+                if args.rerank_method == "individual":
+                    print(f"    Re-rank Score: {res['llm_score']:.3f}/10")
+                print(f"    BM25 Rank: {res.get('BM25_rank', '-')}, Semantic Rank: {res.get('semantic_rank', '-')}")
+                print(f"    {res['document']['description']}")
         case _:
             parser.print_help()
 

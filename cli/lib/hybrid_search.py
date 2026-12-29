@@ -1,5 +1,4 @@
 import os
-from pathlib import Path
 from lib.keyword_search import InvertedIndex
 from lib.semantic_search import ChunkedSemanticSearch
 from lib.search_utils import load_movies, DATA_PATH
@@ -89,7 +88,6 @@ class HybridSearch:
 
         sorted_dict = sorted(id_to_ranks.values(), key=lambda d: d['rrf'], reverse=True)
         return sorted_dict[:limit] 
-                
 
 def normalize(vals:list[float])->list[float]:
     result = []
