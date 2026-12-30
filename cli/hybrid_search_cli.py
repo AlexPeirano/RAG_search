@@ -21,7 +21,8 @@ def main()->None:
     rrf_search_parser.add_argument("-k", type=int, default=60, help="tunable k parameter see rrf formula")
     rrf_search_parser.add_argument("--limit", type=int, default=5, help="limits the number of outputs")
     rrf_search_parser.add_argument("--enhance", type=str, choices=["spell", "rewrite", "expand"],help="Query enhancement method")
-    rrf_search_parser.add_argument("--rerank-method", type=str, choices=["individual"],help="Query enhancement method")
+    rrf_search_parser.add_argument("--rerank-method", type=str,
+                                    choices=["individual", "batch", "cross_encoder"],help="Query enhancement method")
 
     args = parser.parse_args()
 
@@ -38,7 +39,7 @@ def main()->None:
 
         case "rrf-search":
             candidate_limit = args.limit
-            if args.rerank_method == "individual":
+            if args.rerank_method in ["individual", "batch", "cross_encoder"]:
                 candidate_limit *= 5
 
             if args.enhance is None:
@@ -66,10 +67,22 @@ def main()->None:
 
             print(f"Reciprocal Rank Fusion Results for '{args.query}' (k={args.k}):\n")
 
+            if args.rerank_method == 'batch':
+                print(f"Re-ranking top {len(result)} results using {args.rerank_method} method...")
+                result = batch_query(args.query, result)
+
+            if args.rerank_method == 'cross_encoder':
+                print(f"Re-ranking top {len(result)} results using {args.rerank_method} method...")
+                result = cross_encode(args.query, result)
+
+            print(f"Reciprocal Rank Fusion Results for '{args.query}' (k={args.k}):\n")
+
             for i, res in enumerate(result[:args.limit], start=1):
                 print(f"{i}. {res['document']['title']}")
                 if args.rerank_method == "individual":
                     print(f"    Re-rank Score: {res['llm_score']:.3f}/10")
+                if args.rerank_method =="batch":
+                    print(f"    Re-rank Rank: {res['llm_rank']}")
                 print(f"    BM25 Rank: {res.get('BM25_rank', '-')}, Semantic Rank: {res.get('semantic_rank', '-')}")
                 print(f"    {res['document']['description']}")
         case _:

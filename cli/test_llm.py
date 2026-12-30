@@ -1,8 +1,10 @@
 import os
+import json
 import time
 from dotenv import load_dotenv
 from openai import OpenAI
 from openai.types.chat import ChatCompletionMessageParam
+from sentence_transformers import CrossEncoder
 
 load_dotenv()
 api_key = os.environ.get("OPEN_ROUTER_KEY")
@@ -109,3 +111,49 @@ Score:"""}]
             res["llm_score"] = 0.0  # réponse non numérique
 
     return sorted(results, key=lambda r: r["llm_score"], reverse=True)
+
+def batch_query(query: str, results: list[dict]) -> list[dict]:
+    messages = [{"role": "user",
+                 "content": f"""Rank the movies listed below by relevance to the following search query.
+
+Query: "{query}"
+
+Movies:
+                 {results}
+Return the movie IDs in order of relevance, best match first.
+
+Your response must be a raw JSON array of integers.
+Do not wrap the JSON in Markdown. Do not use a ```json code block.
+Do not include any explanatory text.
+
+For example:
+[75, 12, 34, 2, 1]
+
+Ranking:"""}]
+    completion = client.chat.completions.create(
+        model="openrouter/free",
+        messages=messages,
+    )
+    content = completion.choices[0].message.content
+    parsed = json.loads(content)
+    ranks = {doc_id: rank for rank, doc_id in enumerate(parsed, start=1)}
+    for res in results:
+        res["llm_rank"] = ranks.get(res["document"]["id"], len(results)+1)
+    return sorted(results, key=lambda r: r["llm_rank"])
+
+def cross_encode(query:str, results:list[dict]):
+    # list of list containing: query, title, document summary (str)
+    pairs = []
+    for res in results:
+        doc = res["document"]
+        pairs.append([query, f"{doc.get('title', '')} - {doc.get('document', '')}"])
+    cross_encoder = CrossEncoder("cross-encoder/ms-marco-TinyBERT-L2-v2", device="cpu")
+    # `predict` returns a list of numbers, one for each pair
+    scores = cross_encoder.predict(pairs)
+    
+    for res, i in zip(results, scores):
+        res["CE_score"] = i
+    return sorted(results, key=lambda r: r["CE_score"], reverse=True)
+
+
+
