@@ -4,7 +4,7 @@ from pathlib import Path
 import json
 import numpy as np
 from sentence_transformers import SentenceTransformer
-from lib.search_utils import DATA_PATH, load_movies
+from .search_utils import DATA_PATH, load_movies
 
 EMBEDDING_PATH = Path("cache/movie_embeddings.npy")
 CHUNK_EMBEDDING_PATH = Path("cache/chunk_embeddings.npy")

@@ -1,7 +1,7 @@
 import os
-from lib.keyword_search import InvertedIndex
-from lib.semantic_search import ChunkedSemanticSearch
-from lib.search_utils import load_movies, DATA_PATH
+from .keyword_search import InvertedIndex
+from .semantic_search import ChunkedSemanticSearch
+from .search_utils import load_movies, DATA_PATH
 
 class HybridSearch:
     def __init__(self, documents:list[dict])->None:
@@ -106,7 +106,7 @@ def call_weighted(query:str, alpha:float=0.5, limit:int=5):
     instance = HybridSearch(movies)
     return instance.weighted_search(query, alpha, limit)
 
-def call_rrf(query:int, k:int, limit:int=10):
+def call_rrf(query:str, k:int, limit:int=10):
     movies = load_movies(DATA_PATH)
     instance = HybridSearch(movies)
     return instance.rrf_search(query, k, limit)
@@ -114,3 +114,6 @@ def call_rrf(query:int, k:int, limit:int=10):
 
 def rrf_score(rank:int, k:int=60)->float:
     return 1 / (k + rank) 
+
+def summarize(results):
+    return [(r['document']['title'], round(r['rrf'], 4)) for r in results]

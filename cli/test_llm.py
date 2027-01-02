@@ -146,7 +146,7 @@ def cross_encode(query:str, results:list[dict]):
     pairs = []
     for res in results:
         doc = res["document"]
-        pairs.append([query, f"{doc.get('title', '')} - {doc.get('document', '')}"])
+        pairs.append([query, f"{doc.get('title', '')} - {doc.get('description', '')}"])
     cross_encoder = CrossEncoder("cross-encoder/ms-marco-TinyBERT-L2-v2", device="cpu")
     # `predict` returns a list of numbers, one for each pair
     scores = cross_encoder.predict(pairs)
@@ -156,4 +156,34 @@ def cross_encode(query:str, results:list[dict]):
     return sorted(results, key=lambda r: r["CE_score"], reverse=True)
 
 
+def llm_evaluation(query:str, result:list):
+    formatted_results = [f"{r['document']['title']} {r['document']['description']}" for r in result]
+    messages = [{"role": "user",
+                "content": f"""Rate how relevant each result is to this query on a 0-3 scale:
 
+Query: "{query}"
+
+Results:
+{chr(10).join(formatted_results)}
+
+Scale:
+- 3: Highly relevant
+- 2: Relevant
+- 1: Marginally relevant
+- 0: Not relevant
+
+Do NOT give any numbers other than 0, 1, 2, or 3.
+
+Return ONLY the scores in the same order you were given the documents. Return a valid JSON list, nothing else. For example:
+
+[2, 0, 3, 2, 0, 1]"""
+                 }]
+
+    completion = client.chat.completions.create(
+            model="openrouter/free",
+            messages=messages)
+    content = completion.choices[0].message.content
+    parsed = json.loads(content)
+    for (i, res), score in zip(enumerate(result), parsed):
+        res["llm_eval"] = score
+    return result

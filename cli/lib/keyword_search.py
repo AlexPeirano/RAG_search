@@ -2,9 +2,9 @@ import pickle
 import os
 import math
 from pathlib import Path
-from lib.search_utils import tokenization, load_movies, DATA_PATH, term_tokenizer, CACHE_DIR
+from .search_utils import tokenization, load_movies, DATA_PATH, term_tokenizer, CACHE_DIR
 from collections import Counter
-from lib.constants import *
+from .constants import *
 
 class InvertedIndex():
     def __init__(self): 
